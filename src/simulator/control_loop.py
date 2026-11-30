@@ -12,6 +12,7 @@ plant or rendering.
 import numpy as np
 
 from ..controllers import Controller, ControllerType
+from ..models import CONFIG
 from ..observers import Observer, ObserverType
 
 
@@ -31,6 +32,9 @@ class ControlLoop:
         self.active_observer = active_observer
         self.first_update = True
         self.goal = np.zeros(2)
+        # Dead-reckoned [x, y], kept here so it survives a controller switch.
+        # Same formula and same estimates as inside the MPCs, so the two agree.
+        self.position = np.zeros(2)
 
     @property
     def controller(self) -> Controller:
@@ -42,7 +46,11 @@ class ControlLoop:
 
     # ============================== Switching ============================
     def switch_controller_to(self, chosen_controller: ControllerType) -> None:
-        self.controllers[chosen_controller].reset()
+        """The new controller starts from where the robot is, not from the origin."""
+        controller = self.controllers[chosen_controller]
+        controller.reset()
+        if hasattr(controller, "set_position"):
+            controller.set_position(self.position)
         self.active_controller = chosen_controller
         self._push_goal()
 
@@ -56,6 +64,7 @@ class ControlLoop:
         self.controller.reset()
         self.observer.reset_to(states.copy())
         self.first_update = True
+        self.position[:] = 0.0
 
     # ============================== Running ==============================
     def update(self, measurement: np.ndarray, applied_torque: np.ndarray) -> np.ndarray:
@@ -64,7 +73,13 @@ class ControlLoop:
             self.observer.predict(applied_torque)
         self.first_update = False
         self.observer.update(measurement, applied_torque)
-        return self.controller.compute(self.observer.states)
+        estimate = self.observer.states
+        self.position += (
+            CONFIG.mpc.T
+            * estimate[1]
+            * np.array([np.cos(estimate[2]), np.sin(estimate[2])])
+        )
+        return self.controller.compute(estimate)
 
     def set_goal(self, x: float, y: float) -> None:
         self.goal[:] = (x, y)

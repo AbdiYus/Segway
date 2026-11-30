@@ -226,6 +226,9 @@ class LinearMPC:
         self.solver.solve()
         return self.solver.get(0, "u")
 
+    def set_position(self, position: np.ndarray) -> None:
+        self.position[:] = position
+
     def reset(self) -> None:
         self.solver.reset()
         self.position[:] = 0.0

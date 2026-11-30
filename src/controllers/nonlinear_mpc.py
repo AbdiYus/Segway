@@ -317,6 +317,9 @@ class NonlinearMPC:
 
         return np.clip(u, -self.u_max, self.u_max)
 
+    def set_position(self, position: np.ndarray) -> None:
+        self.position[:] = position
+
     def reset(self) -> None:
         self.solver.reset()
         self.position[:] = 0.0

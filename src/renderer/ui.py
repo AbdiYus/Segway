@@ -42,10 +42,6 @@ class ControlPanel:
                 self.draw_set_goal()
                 imgui.end_tab_item()
 
-            # if imgui.begin_tab_item("Tuning")[0]:
-            #     self.draw_tuning()
-            #     imgui.end_tab_item()
-
             imgui.end_tab_bar()
 
         imgui.end()
@@ -87,6 +83,14 @@ class ControlPanel:
                 imgui.table_next_column()
                 imgui.text(value)
             imgui.end_table()
+
+        controller_types = list(loop.controllers)
+        current = controller_types.index(loop.active_controller)
+        changed, picked = imgui.combo(
+            "controller", current, [c.name for c in controller_types]
+        )
+        if changed and picked != current:
+            loop.switch_controller_to(controller_types[picked])
 
     def draw_plots(self) -> None:
         """Every constrained quantity over the last seconds, with its limit."""
